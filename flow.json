@@ -102,11 +102,15 @@
             "6c61ecc6a74327f8",
             "d4237ee1c715a798",
             "b2ec4ee5515dfc78",
-            "c9348c28a8cfc27a"
+            "c9348c28a8cfc27a",
+            "0bb8e6b0e3997a5e",
+            "773518dde400ec0f",
+            "04080a0caa777d59",
+            "4ff202263cdc0956"
         ],
         "x": 14,
         "y": 239,
-        "w": 672,
+        "w": 1012,
         "h": 322
     },
     {
@@ -317,7 +321,7 @@
         "group": "9828b6b5a4fddac7",
         "name": "",
         "label": "Save",
-        "order": 7,
+        "order": 8,
         "width": 0,
         "height": 0,
         "emulateClick": false,
@@ -482,7 +486,8 @@
         "y": 400,
         "wires": [
             [
-                "f377198a5a246355"
+                "f377198a5a246355",
+                "773518dde400ec0f"
             ]
         ]
     },
@@ -513,7 +518,7 @@
         "group": "9828b6b5a4fddac7",
         "name": "hotspotUser",
         "label": "Hotspot SSH Username",
-        "order": 4,
+        "order": 5,
         "width": 0,
         "height": 0,
         "topic": "topic",
@@ -547,7 +552,7 @@
         "group": "9828b6b5a4fddac7",
         "name": "hotspotPass",
         "label": "Hotspot SSH Password",
-        "order": 5,
+        "order": 6,
         "width": 0,
         "height": 0,
         "topic": "topic",
@@ -621,7 +626,7 @@
         "name": "hotspotMode",
         "label": "Active Hotspot Mode",
         "tooltip": "",
-        "order": 6,
+        "order": 7,
         "width": 0,
         "height": 0,
         "passthru": false,
@@ -729,6 +734,100 @@
         "y": 180,
         "wires": [
             []
+        ]
+    },
+    {
+        "id": "0bb8e6b0e3997a5e",
+        "type": "ui-template",
+        "z": "d362854d5181e908",
+        "g": "fa66c5898843447d",
+        "group": "9828b6b5a4fddac7",
+        "page": "",
+        "ui": "",
+        "name": "Hotspot Ping",
+        "order": 4,
+        "width": 0,
+        "height": 0,
+        "head": "",
+        "format": "<template>\n    <div style=\"display: flex; align-items: center; gap: 8px; padding: 4px 0;\">\n        <span style=\"font-size: 14px; color: #aaa;\">Hotspot reachable:</span>\n        <span v-if=\"msg.payload === true\" style=\"color: #4caf50; font-size: 18px;\">\u2713</span>\n        <span v-else-if=\"msg.payload === false\" style=\"color: #f44336; font-size: 18px;\">\u2717</span>\n        <span v-else style=\"color: #666;\">\u2014</span>\n    </div>\n</template>",
+        "noerr": 0,
+        "storeOutMessages": true,
+        "passthru": true,
+        "resendOnRefresh": true,
+        "templateScope": "local",
+        "className": "",
+        "x": 930,
+        "y": 400,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "773518dde400ec0f",
+        "type": "function",
+        "z": "d362854d5181e908",
+        "g": "fa66c5898843447d",
+        "name": "function 8",
+        "func": "const ip = (msg.payload || \"\").trim();\nif (!ip) {\n    // clear indicator\n    return [null, { payload: null }];\n}\n\n// Output 1 \u2192 exec node (the IP)\n// Output 2 \u2192 template (show \u201cchecking\u201d)\nreturn [\n    { payload: ip },\n    { payload: \"checking\" }\n];",
+        "outputs": 2,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 440,
+        "y": 400,
+        "wires": [
+            [
+                "04080a0caa777d59"
+            ],
+            [
+                "0bb8e6b0e3997a5e"
+            ]
+        ]
+    },
+    {
+        "id": "04080a0caa777d59",
+        "type": "exec",
+        "z": "d362854d5181e908",
+        "g": "fa66c5898843447d",
+        "command": "ping -c 1 -W 2",
+        "addpay": "payload",
+        "append": "",
+        "useSpawn": "false",
+        "timer": "3",
+        "winHide": false,
+        "oldrc": false,
+        "name": "",
+        "x": 600,
+        "y": 400,
+        "wires": [
+            [],
+            [],
+            [
+                "4ff202263cdc0956"
+            ]
+        ]
+    },
+    {
+        "id": "4ff202263cdc0956",
+        "type": "function",
+        "z": "d362854d5181e908",
+        "g": "fa66c5898843447d",
+        "name": "function 9",
+        "func": "// exec return-code output is { code: 0 } on success\nconst code = (msg.payload && typeof msg.payload.code !== \"undefined\")\n    ? Number(msg.payload.code)\n    : Number(msg.payload);\n\nmsg.payload = (code === 0);\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 760,
+        "y": 400,
+        "wires": [
+            [
+                "0bb8e6b0e3997a5e"
+            ]
         ]
     },
     {
@@ -906,7 +1005,7 @@
         }
     },
     {
-        "id": "f4db83f051ce6483",
+        "id": "b7dcad6e5a7d2b0c",
         "type": "global-config",
         "env": [],
         "modules": {
