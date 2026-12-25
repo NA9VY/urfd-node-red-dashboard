@@ -1,0 +1,916 @@
+[
+    {
+        "id": "d362854d5181e908",
+        "type": "tab",
+        "label": "Module Status Bar",
+        "disabled": false,
+        "info": ""
+    },
+    {
+        "id": "2b4ff69b8112c411",
+        "type": "group",
+        "z": "d362854d5181e908",
+        "style": {
+            "stroke": "#999999",
+            "stroke-opacity": "1",
+            "fill": "none",
+            "fill-opacity": "1",
+            "label": true,
+            "label-position": "nw",
+            "color": "#767676"
+        },
+        "nodes": [
+            "c474039ba2018e81",
+            "e54edbb3e1a057cb",
+            "ee8de1cbbe7595f7"
+        ],
+        "x": 734,
+        "y": 39,
+        "w": 392,
+        "h": 149.5
+    },
+    {
+        "id": "c91a9cf1ea4bbf94",
+        "type": "group",
+        "z": "d362854d5181e908",
+        "style": {
+            "stroke": "#999999",
+            "stroke-opacity": "1",
+            "fill": "none",
+            "fill-opacity": "1",
+            "label": true,
+            "label-position": "nw",
+            "color": "#767676"
+        },
+        "nodes": [
+            "5fb936b6d07b6626",
+            "eca5a6b09a0c6304",
+            "4d5f46c9f6fac7b9"
+        ],
+        "x": 494,
+        "y": 59,
+        "w": 232,
+        "h": 162
+    },
+    {
+        "id": "60dfad116e600a2d",
+        "type": "group",
+        "z": "d362854d5181e908",
+        "style": {
+            "stroke": "#999999",
+            "stroke-opacity": "1",
+            "fill": "none",
+            "fill-opacity": "1",
+            "label": true,
+            "label-position": "nw",
+            "color": "#767676"
+        },
+        "nodes": [
+            "1295e40e62050db9",
+            "77187288955c70eb"
+        ],
+        "x": 234,
+        "y": 59,
+        "w": 252,
+        "h": 122
+    },
+    {
+        "id": "fa66c5898843447d",
+        "type": "group",
+        "z": "d362854d5181e908",
+        "style": {
+            "stroke": "#999999",
+            "stroke-opacity": "1",
+            "fill": "none",
+            "fill-opacity": "1",
+            "label": true,
+            "label-position": "nw",
+            "color": "#767676"
+        },
+        "nodes": [
+            "5439d36de9188297",
+            "1ea0ce92c61316c4",
+            "87bf15c91db6ac2e",
+            "f7e260e88f890877",
+            "8f6b357e87a9bc2b",
+            "c5921e80415a44ef",
+            "5e1f6dda6baa6bc2",
+            "e14b61fa438764a8",
+            "f377198a5a246355",
+            "8f9024da88eb96db",
+            "4da7ab39ddb41757",
+            "6c61ecc6a74327f8",
+            "d4237ee1c715a798",
+            "b2ec4ee5515dfc78",
+            "c9348c28a8cfc27a"
+        ],
+        "x": 14,
+        "y": 239,
+        "w": 672,
+        "h": 322
+    },
+    {
+        "id": "ae945de492901ccb",
+        "type": "group",
+        "z": "d362854d5181e908",
+        "style": {
+            "stroke": "#999999",
+            "stroke-opacity": "1",
+            "fill": "none",
+            "fill-opacity": "1",
+            "label": true,
+            "label-position": "nw",
+            "color": "#767676"
+        },
+        "nodes": [
+            "fa4dd09eb03a6db8",
+            "9c274afce6c7e3b7"
+        ],
+        "x": 14,
+        "y": 59,
+        "w": 212,
+        "h": 122
+    },
+    {
+        "id": "fa4dd09eb03a6db8",
+        "type": "websocket in",
+        "z": "d362854d5181e908",
+        "g": "ae945de492901ccb",
+        "name": "urfd WebSocket",
+        "server": "",
+        "client": "e742527e71e31b59",
+        "x": 120,
+        "y": 140,
+        "wires": [
+            [
+                "1295e40e62050db9"
+            ]
+        ]
+    },
+    {
+        "id": "1295e40e62050db9",
+        "type": "function",
+        "z": "d362854d5181e908",
+        "g": "60dfad116e600a2d",
+        "name": "Track Talking Modules",
+        "func": "let data = null;\nif (typeof msg.payload === \"string\") {\n    try { data = JSON.parse(msg.payload); } catch (e) {}\n}\n\nconst event = data && data.event_type;\nconst p = (data && data.payload) || {};\nconst userCall = (flow.get(\"userCallsign\") || \"\").trim().toUpperCase();\n\n// State\nlet modules = flow.get(\"modules\") || [];          // ordered list of module letters\nlet descriptions = flow.get(\"descriptions\") || {};\nlet linked = flow.get(\"linked\") || {};\nlet talking = flow.get(\"talking\") || {};\nlet talkingCall = flow.get(\"talkingCall\") || {};\nlet reflectorName = flow.get(\"reflectorName\") || \"\";\n\nconst base = flow.get(\"reflectorBase\") || \"https://urfdng.na9vy.us\";\nconst linksUrl = String(base).replace(/\\/$/, \"\") + \"/?show=repeaters\";\n\n// ---- Build module list from initial_connect ----\nif (event === \"initial_connect\" && Array.isArray(p.modules)) {\n    modules = p.modules.map(m => (m.name || \"\").trim()).filter(Boolean);\n    descriptions = {};\n    p.modules.forEach(mod => {\n        const letter = (mod.name || \"\").trim();\n        if (letter) descriptions[letter] = mod.description || \"\";\n    // Capture reflector name\n    if (p.reflector && p.reflector.callsign) {\n        reflectorName = p.reflector.callsign.trim();\n        flow.set(\"reflectorName\", reflectorName);\n    }\n    });\n\n    // Initialize state for any new modules\n    modules.forEach(m => {\n        if (!Array.isArray(linked[m])) linked[m] = [];\n        if (talking[m] === undefined) talking[m] = false;\n        if (talkingCall[m] === undefined) talkingCall[m] = \"\";\n    });\n\n    flow.set(\"modules\", modules);\n    flow.set(\"descriptions\", descriptions);\n}\n\n// If we don't have a module list yet, do nothing\nif (!modules.length) return null;\n\n// ---- Linked stations ----\nif (event === \"state_snapshot\") {\n    linked = {};\n    modules.forEach(m => linked[m] = []);\n    (p.links || []).forEach(link => {\n        const mods = (link.modules || link.reflector_module || \"\").split(\"\");\n        const call = (link.callsign || \"\").trim();\n        mods.forEach(m => {\n            if (modules.includes(m) && call && !linked[m].includes(call)) {\n                linked[m].push(call);\n            }\n        });\n    });\n\n    modules.forEach(m => talking[m] = false);\n    (p.open_channels || []).forEach(ch => {\n        const mod = (ch.on_module || \"\").trim();\n        if (modules.includes(mod)) talking[mod] = true;\n    });\n}\nelse if (event === \"client_added\" || event === \"client_updated\") {\n    const call = (p.callsign || \"\").trim();\n    modules.forEach(m => {\n        linked[m] = (linked[m] || []).filter(c => c !== call);\n    });\n    const mods = (p.modules || p.reflector_module || \"\").split(\"\");\n    mods.forEach(m => {\n        if (modules.includes(m) && call && !linked[m].includes(call)) {\n            linked[m].push(call);\n        }\n    });\n}\nelse if (event === \"client_removed\") {\n    const call = (p.callsign || \"\").trim();\n    modules.forEach(m => {\n        linked[m] = (linked[m] || []).filter(c => c !== call);\n    });\n}\n\n// ---- Talking ----\nif (event === \"station_started\") {\n    const mod = (p.on_module || \"\").trim();\n    const call = (p.callsign || \"\").trim();\n    if (modules.includes(mod)) {\n        talking[mod] = true;\n        talkingCall[mod] = call;\n    }\n}\nelse if (event === \"station_stopped\") {\n    const mod = (p.on_module || \"\").trim();\n    if (modules.includes(mod)) {\n        talking[mod] = false;\n        talkingCall[mod] = \"\";\n    }\n}\n\n// Save\nflow.set(\"linked\", linked);\nflow.set(\"talking\", talking);\nflow.set(\"talkingCall\", talkingCall);\n\n// Build payload in the order the reflector sent the modules\nmsg.payload = modules.map(letter => {\n    const stations = linked[letter] || [];\n    const userIsHere = userCall && stations.some(c => c.toUpperCase().startsWith(userCall));\n\n    return {\n        letter,\n        description: descriptions[letter] || \"\",\n        linked: stations.length > 0,\n        talking: !!talking[letter],\n        talkingCall: talkingCall[letter] || \"\",\n        linksUrl: linksUrl,\n        userLinked: userIsHere,\n        reflectorName: reflectorName\n    };\n});\n\n// Second output for the header template\nconst headerMsg = { payload: reflectorName ? reflectorName + \" Reflector\" : \"\" };\n\nreturn [msg, headerMsg];",
+        "outputs": 2,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 360,
+        "y": 140,
+        "wires": [
+            [
+                "5fb936b6d07b6626"
+            ],
+            [
+                "4d5f46c9f6fac7b9"
+            ]
+        ]
+    },
+    {
+        "id": "c474039ba2018e81",
+        "type": "exec",
+        "z": "d362854d5181e908",
+        "g": "2b4ff69b8112c411",
+        "command": "/usr/bin/sshpass",
+        "addpay": "payload",
+        "append": "",
+        "useSpawn": "false",
+        "timer": "",
+        "winHide": false,
+        "oldrc": false,
+        "name": "",
+        "x": 1020,
+        "y": 140,
+        "wires": [
+            [],
+            [],
+            []
+        ]
+    },
+    {
+        "id": "e54edbb3e1a057cb",
+        "type": "function",
+        "z": "d362854d5181e908",
+        "g": "2b4ff69b8112c411",
+        "name": "sshpass setup",
+        "func": "if (typeof msg.payload !== 'string' || msg.payload.length !== 1) return null;\n\nconst letter = msg.payload;\nconst paddedCall = flow.get(\"userCallsignPadded\") || \"NA9VY  B\";\nconst ip = flow.get(\"hotspotIp\") || \"192.168.10.185\";\nconst user = flow.get(\"hotspotUser\") || \"pi-star\";\nconst pass = flow.get(\"hotspotPass\") || \"raspberry\";\nconst mode = flow.get(\"hotspotMode\") || \"DCS\";\n\n// Basic D-Star / DCS style command (expand later for other modes)\nlet remoteCmd = `sudo /usr/local/bin/remotecontrold \"${paddedCall}\" link never DCSNA9_${letter}`;\n\n// You can later switch on mode here for YSF, DMR, etc.\n// if (mode === \"YSF\") { remoteCmd = \"...\"; }\n\nmsg.payload = `-p '${pass}' ssh -o StrictHostKeyChecking=no ${user}@${ip} '${remoteCmd}'`;\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 840,
+        "y": 140,
+        "wires": [
+            [
+                "c474039ba2018e81"
+            ]
+        ]
+    },
+    {
+        "id": "5fb936b6d07b6626",
+        "type": "ui-template",
+        "z": "d362854d5181e908",
+        "g": "c91a9cf1ea4bbf94",
+        "group": "8ad465c0a1618276",
+        "page": "",
+        "ui": "",
+        "name": "",
+        "order": 1,
+        "width": 0,
+        "height": 0,
+        "head": "",
+        "format": "<template>\n    <div style=\"display: flex; flex-direction: column; gap: 10px; padding: 12px; background: #1a1a1a; border-radius: 8px; max-width: 420px;\">\n        \n       \n\n        <div v-for=\"m in msg.payload\" :key=\"m.letter\"\n             style=\"display: flex; align-items: center; gap: 14px;\">\n            \n            <div style=\"width: 56px; height: 56px; display: flex; align-items: center; justify-content: center;\n                        font-size: 28px; font-weight: bold; font-family: monospace; border-radius: 8px;\n                        cursor: pointer; user-select: none; box-sizing: border-box; flex-shrink: 0;\"\n                 :style=\"{\n                     background: m.talking ? '#d32f2f' : (m.linked ? '#2e7d32' : '#424242'),\n                     border: m.userLinked ? '4px solid #ffeb3b' : (m.linked ? '4px solid #2e7d32' : '4px solid transparent'),\n                     color: 'white',\n                     boxShadow: m.talking ? '0 0 10px #ff5252' : (m.userLinked ? '0 0 8px #ffeb3b' : 'none')\n                 }\"\n                 @click=\"tap(m.letter)\">\n                {{ m.letter }}\n            </div>\n\n            <div style=\"color: white; font-family: sans-serif; line-height: 1.3;\">\n                <div style=\"font-size: 16px; font-weight: 600;\">\n                    {{ m.description || ('Module ' + m.letter) }}\n                </div>\n                <div style=\"font-size: 14px; color: #ccc; min-height: 1.2em;\">\n                    <span v-if=\"m.talkingCall\">{{ m.talkingCall }}</span>\n                    <span v-else-if=\"m.linked\">\n                        Locally linked station(s)\n                        <a :href=\"m.linksUrl\" target=\"_blank\" style=\"color:#90caf9; text-decoration:none;\">(*)</a>\n                        <span v-if=\"m.userLinked\" style=\"color:#ffeb3b; margin-left:6px;\">\u2605 You</span>\n                    </span>\n                    <span v-else>---</span>\n                </div>\n            </div>\n        </div>\n    </div>\n</template>\n\n<script>\nexport default {\n    methods: {\n        tap(letter) {\n            this.send({ payload: letter });\n        }\n    }\n}\n</script>",
+        "noerr": 0,
+        "storeOutMessages": true,
+        "passthru": true,
+        "resendOnRefresh": true,
+        "templateScope": "local",
+        "className": "",
+        "x": 600,
+        "y": 140,
+        "wires": [
+            [
+                "e54edbb3e1a057cb"
+            ]
+        ]
+    },
+    {
+        "id": "ee8de1cbbe7595f7",
+        "type": "comment",
+        "z": "d362854d5181e908",
+        "g": "2b4ff69b8112c411",
+        "name": "HotSpot Notes",
+        "info": "This secton controls what reflector and\nmodule a hotspot running WPSD is\nlistening on (Pi-Star not supported).\n\nInfo entered into the setup dashboard\nis used to access the hotspot. Only SSH\nwith password access is supported\ncurrently. The device NodeRed is running\non must be able to reach the hotspot\nover the network.\n\nOnly DCS is supported and must be on in\nthe hotspot.\n",
+        "x": 920,
+        "y": 80,
+        "wires": []
+    },
+    {
+        "id": "eca5a6b09a0c6304",
+        "type": "comment",
+        "z": "d362854d5181e908",
+        "g": "c91a9cf1ea4bbf94",
+        "name": "Status Dashboard",
+        "info": "Dashboard 2.0 must be installed.\n\nIn the Node-RED palette manager,\nsearch for and install:\n@flowfuse/node-red-dashboard\n\nThis is the status dashboard section.\nIt displays what's going on and passes\nclicked module info to the HotSpot\nsection.",
+        "x": 610,
+        "y": 100,
+        "wires": []
+    },
+    {
+        "id": "77187288955c70eb",
+        "type": "comment",
+        "z": "d362854d5181e908",
+        "g": "60dfad116e600a2d",
+        "name": "Data modification",
+        "info": "This function node takes the WebSocket\ndata and turns it into useful stuff\nwe can display.",
+        "x": 360,
+        "y": 100,
+        "wires": []
+    },
+    {
+        "id": "5439d36de9188297",
+        "type": "ui-text-input",
+        "z": "d362854d5181e908",
+        "d": true,
+        "g": "fa66c5898843447d",
+        "group": "9828b6b5a4fddac7",
+        "name": "reflectorUrl",
+        "label": "Reflector URL",
+        "order": 2,
+        "width": 0,
+        "height": 0,
+        "topic": "topic",
+        "topicType": "msg",
+        "mode": "text",
+        "tooltip": "",
+        "delay": 300,
+        "passthru": true,
+        "sendOnDelay": false,
+        "sendOnBlur": true,
+        "sendOnEnter": true,
+        "className": "",
+        "clearable": false,
+        "sendOnClear": false,
+        "icon": "",
+        "iconPosition": "left",
+        "iconInnerPosition": "inside",
+        "x": 110,
+        "y": 320,
+        "wires": [
+            [
+                "8f6b357e87a9bc2b"
+            ]
+        ]
+    },
+    {
+        "id": "1ea0ce92c61316c4",
+        "type": "ui-button",
+        "z": "d362854d5181e908",
+        "g": "fa66c5898843447d",
+        "group": "9828b6b5a4fddac7",
+        "name": "",
+        "label": "Save",
+        "order": 7,
+        "width": 0,
+        "height": 0,
+        "emulateClick": false,
+        "tooltip": "",
+        "color": "",
+        "bgcolor": "",
+        "className": "",
+        "icon": "",
+        "iconPosition": "left",
+        "payload": "",
+        "payloadType": "str",
+        "topic": "topic",
+        "topicType": "msg",
+        "buttonColor": "",
+        "textColor": "",
+        "iconColor": "",
+        "enableClick": true,
+        "enablePointerdown": false,
+        "pointerdownPayload": "",
+        "pointerdownPayloadType": "str",
+        "enablePointerup": false,
+        "pointerupPayload": "",
+        "pointerupPayloadType": "str",
+        "x": 430,
+        "y": 340,
+        "wires": [
+            [
+                "87bf15c91db6ac2e"
+            ]
+        ]
+    },
+    {
+        "id": "87bf15c91db6ac2e",
+        "type": "function",
+        "z": "d362854d5181e908",
+        "g": "fa66c5898843447d",
+        "name": "function 1",
+        "func": "// This function is triggered by the Save button.\n// It reads the latest values the text inputs have stored.\n\nconst base = flow.get(\"tempReflectorUrl\") || \"\";\nconst call = flow.get(\"tempUserCallsign\") || \"\";\nconst ip = flow.get(\"tempHotspotIp\") || \"\";\nconst user = flow.get(\"tempHotspotUser\") || \"\";\nconst pass = flow.get(\"tempHotspotPass\") || \"\";\nconst mode = flow.get(\"tempHotspotMode\") || \"\";\n\nif (!base && !call) {\n    node.status({ fill: \"red\", shape: \"ring\", text: \"Nothing to save\" });\n    return null;\n}\n\n// Save reflector URL\nif (base) {\n    const clean = base.trim().replace(/\\/$/, \"\");\n    flow.set(\"reflectorBase\", clean);\n}\n\n// Save callsign (padded)\nif (call) {\n    const upper = call.trim().toUpperCase();\n    const padded = (upper + \"       \").slice(0, 7) + \"B\";\n    flow.set(\"userCallsign\", upper);\n    flow.set(\"userCallsignPadded\", padded);\n}\n\n// Save hotspot IP\nif (ip) flow.set(\"hotspotIp\", ip.trim());\nif (user) flow.set(\"hotspotUser\", user.trim());\nif (pass) flow.set(\"hotspotPass\", pass);\nif (mode) flow.set(\"hotspotMode\", mode);\n\nnode.status({ fill: \"green\", shape: \"dot\", text: \"Saved\" });\nmsg.payload = {\n    base: flow.get(\"reflectorBase\"),\n    call: flow.get(\"userCallsignPadded\"),\n    ip: flow.get(\"hotspotIp\")\n};\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 600,
+        "y": 340,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "f7e260e88f890877",
+        "type": "ui-text-input",
+        "z": "d362854d5181e908",
+        "g": "fa66c5898843447d",
+        "group": "9828b6b5a4fddac7",
+        "name": "userCallsign",
+        "label": "Your Callsign",
+        "order": 1,
+        "width": 0,
+        "height": 0,
+        "topic": "topic",
+        "topicType": "msg",
+        "mode": "text",
+        "tooltip": "",
+        "delay": 300,
+        "passthru": true,
+        "sendOnDelay": false,
+        "sendOnBlur": true,
+        "sendOnEnter": true,
+        "className": "",
+        "clearable": false,
+        "sendOnClear": false,
+        "icon": "",
+        "iconPosition": "left",
+        "iconInnerPosition": "inside",
+        "x": 110,
+        "y": 360,
+        "wires": [
+            [
+                "c5921e80415a44ef"
+            ]
+        ]
+    },
+    {
+        "id": "8f6b357e87a9bc2b",
+        "type": "function",
+        "z": "d362854d5181e908",
+        "d": true,
+        "g": "fa66c5898843447d",
+        "name": "function 2",
+        "func": "flow.set(\"tempReflectorUrl\", msg.payload);\nreturn null;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 260,
+        "y": 320,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "c5921e80415a44ef",
+        "type": "function",
+        "z": "d362854d5181e908",
+        "g": "fa66c5898843447d",
+        "name": "function 4",
+        "func": "flow.set(\"tempUserCallsign\", msg.payload);\nreturn null;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 260,
+        "y": 360,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "5e1f6dda6baa6bc2",
+        "type": "comment",
+        "z": "d362854d5181e908",
+        "g": "fa66c5898843447d",
+        "name": "User Info Capture",
+        "info": "Dashboard to capture the users info",
+        "x": 350,
+        "y": 280,
+        "wires": []
+    },
+    {
+        "id": "e14b61fa438764a8",
+        "type": "ui-text-input",
+        "z": "d362854d5181e908",
+        "g": "fa66c5898843447d",
+        "group": "9828b6b5a4fddac7",
+        "name": "hotspotIp",
+        "label": "Hotspot IP",
+        "order": 3,
+        "width": 0,
+        "height": 0,
+        "topic": "topic",
+        "topicType": "msg",
+        "mode": "text",
+        "tooltip": "",
+        "delay": 300,
+        "passthru": true,
+        "sendOnDelay": false,
+        "sendOnBlur": true,
+        "sendOnEnter": true,
+        "className": "",
+        "clearable": false,
+        "sendOnClear": false,
+        "icon": "",
+        "iconPosition": "left",
+        "iconInnerPosition": "inside",
+        "x": 100,
+        "y": 400,
+        "wires": [
+            [
+                "f377198a5a246355"
+            ]
+        ]
+    },
+    {
+        "id": "f377198a5a246355",
+        "type": "function",
+        "z": "d362854d5181e908",
+        "g": "fa66c5898843447d",
+        "name": "function 5",
+        "func": "flow.set(\"tempHotspotIp\", msg.payload);\nreturn null;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 260,
+        "y": 400,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "4da7ab39ddb41757",
+        "type": "ui-text-input",
+        "z": "d362854d5181e908",
+        "g": "fa66c5898843447d",
+        "group": "9828b6b5a4fddac7",
+        "name": "hotspotUser",
+        "label": "Hotspot SSH Username",
+        "order": 4,
+        "width": 0,
+        "height": 0,
+        "topic": "topic",
+        "topicType": "msg",
+        "mode": "text",
+        "tooltip": "",
+        "delay": 300,
+        "passthru": true,
+        "sendOnDelay": false,
+        "sendOnBlur": true,
+        "sendOnEnter": true,
+        "className": "",
+        "clearable": false,
+        "sendOnClear": false,
+        "icon": "",
+        "iconPosition": "left",
+        "iconInnerPosition": "inside",
+        "x": 110,
+        "y": 440,
+        "wires": [
+            [
+                "6c61ecc6a74327f8"
+            ]
+        ]
+    },
+    {
+        "id": "8f9024da88eb96db",
+        "type": "ui-text-input",
+        "z": "d362854d5181e908",
+        "g": "fa66c5898843447d",
+        "group": "9828b6b5a4fddac7",
+        "name": "hotspotPass",
+        "label": "Hotspot SSH Password",
+        "order": 5,
+        "width": 0,
+        "height": 0,
+        "topic": "topic",
+        "topicType": "msg",
+        "mode": "password",
+        "tooltip": "",
+        "delay": 300,
+        "passthru": true,
+        "sendOnDelay": false,
+        "sendOnBlur": true,
+        "sendOnEnter": true,
+        "className": "",
+        "clearable": false,
+        "sendOnClear": false,
+        "icon": "",
+        "iconPosition": "left",
+        "iconInnerPosition": "inside",
+        "x": 110,
+        "y": 480,
+        "wires": [
+            [
+                "d4237ee1c715a798"
+            ]
+        ]
+    },
+    {
+        "id": "6c61ecc6a74327f8",
+        "type": "function",
+        "z": "d362854d5181e908",
+        "g": "fa66c5898843447d",
+        "name": "function 3",
+        "func": "flow.set(\"tempHotspotUser\", msg.payload);\nreturn null;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 260,
+        "y": 440,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "d4237ee1c715a798",
+        "type": "function",
+        "z": "d362854d5181e908",
+        "g": "fa66c5898843447d",
+        "name": "function 6",
+        "func": "flow.set(\"tempHotspotPass\", msg.payload);\nreturn null;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 260,
+        "y": 480,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "b2ec4ee5515dfc78",
+        "type": "ui-dropdown",
+        "z": "d362854d5181e908",
+        "d": true,
+        "g": "fa66c5898843447d",
+        "group": "9828b6b5a4fddac7",
+        "name": "hotspotMode",
+        "label": "Active Hotspot Mode",
+        "tooltip": "",
+        "order": 6,
+        "width": 0,
+        "height": 0,
+        "passthru": false,
+        "multiple": false,
+        "chips": false,
+        "clearable": false,
+        "options": [
+            {
+                "label": "YSF",
+                "value": "YSF",
+                "type": "str"
+            },
+            {
+                "label": "DCS",
+                "value": "DCS",
+                "type": "str"
+            },
+            {
+                "label": "DMR",
+                "value": "DMR",
+                "type": "str"
+            },
+            {
+                "label": "NXDN",
+                "value": "NXDN",
+                "type": "str"
+            },
+            {
+                "label": "P25",
+                "value": "P25",
+                "type": "str"
+            },
+            {
+                "label": "M17",
+                "value": "M17",
+                "type": "str"
+            }
+        ],
+        "payload": "",
+        "topic": "topic",
+        "topicType": "msg",
+        "className": "",
+        "typeIsComboBox": true,
+        "msgTrigger": "onChange",
+        "x": 110,
+        "y": 520,
+        "wires": [
+            [
+                "c9348c28a8cfc27a"
+            ]
+        ]
+    },
+    {
+        "id": "c9348c28a8cfc27a",
+        "type": "function",
+        "z": "d362854d5181e908",
+        "d": true,
+        "g": "fa66c5898843447d",
+        "name": "function 7",
+        "func": "flow.set(\"tempHotspotMode\", msg.payload);\nreturn null;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 260,
+        "y": 520,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "9c274afce6c7e3b7",
+        "type": "comment",
+        "z": "d362854d5181e908",
+        "g": "ae945de492901ccb",
+        "name": "Get the data",
+        "info": "The collects the info from URFD-NG\nusing the WebSocket feed.",
+        "x": 130,
+        "y": 100,
+        "wires": []
+    },
+    {
+        "id": "4d5f46c9f6fac7b9",
+        "type": "ui-template",
+        "z": "d362854d5181e908",
+        "g": "c91a9cf1ea4bbf94",
+        "group": "79649c40e2e80f11",
+        "page": "",
+        "ui": "",
+        "name": "",
+        "order": 1,
+        "width": 0,
+        "height": 0,
+        "head": "",
+        "format": "<template>\n    <div style=\"text-align: center; font-size: 22px; font-weight: 600; color: #e0e0e0; padding: 8px 0 4px 0;\">\n        {{ msg.payload || 'Reflector' }}\n    </div>\n</template>",
+        "noerr": 0,
+        "storeOutMessages": true,
+        "passthru": true,
+        "resendOnRefresh": true,
+        "templateScope": "local",
+        "className": "",
+        "x": 600,
+        "y": 180,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "e742527e71e31b59",
+        "type": "websocket-client",
+        "path": "wss://urfdng.na9vy.us/ws",
+        "tls": "",
+        "wholemsg": "false",
+        "hb": "0",
+        "subprotocol": "",
+        "headers": []
+    },
+    {
+        "id": "8ad465c0a1618276",
+        "type": "ui-group",
+        "name": "Modules",
+        "page": "8afed6ec4a8db792",
+        "width": "12",
+        "height": 1,
+        "order": 2,
+        "showTitle": true,
+        "className": "",
+        "visible": "true",
+        "disabled": "false",
+        "groupType": "default",
+        "keepLoaded": false,
+        "tab": ""
+    },
+    {
+        "id": "9828b6b5a4fddac7",
+        "type": "ui-group",
+        "name": "Reflector",
+        "page": "90edffab25025fb1",
+        "width": 6,
+        "height": 1,
+        "order": 1,
+        "showTitle": true,
+        "className": "",
+        "visible": "true",
+        "disabled": "false",
+        "groupType": "default",
+        "keepLoaded": false,
+        "tab": ""
+    },
+    {
+        "id": "79649c40e2e80f11",
+        "type": "ui-group",
+        "name": "Header",
+        "page": "8afed6ec4a8db792",
+        "width": "12",
+        "height": 1,
+        "order": 1,
+        "showTitle": false,
+        "className": "",
+        "visible": "true",
+        "disabled": "false",
+        "groupType": "default",
+        "keepLoaded": false,
+        "tab": ""
+    },
+    {
+        "id": "8afed6ec4a8db792",
+        "type": "ui-page",
+        "name": "Status",
+        "ui": "c202e10fe2545b66",
+        "path": "/status",
+        "icon": "home",
+        "layout": "grid",
+        "theme": "a4172e8756f08b08",
+        "breakpoints": [
+            {
+                "name": "Default",
+                "px": "0",
+                "cols": "3"
+            },
+            {
+                "name": "Tablet",
+                "px": "576",
+                "cols": "6"
+            },
+            {
+                "name": "Small Desktop",
+                "px": "768",
+                "cols": "9"
+            },
+            {
+                "name": "Desktop",
+                "px": "1024",
+                "cols": "12"
+            }
+        ],
+        "tabs": [],
+        "untabbedGroups": "tabs",
+        "order": 1,
+        "className": "",
+        "visible": "true",
+        "disabled": "false"
+    },
+    {
+        "id": "90edffab25025fb1",
+        "type": "ui-page",
+        "name": "Setup",
+        "ui": "c202e10fe2545b66",
+        "path": "/setup",
+        "icon": "home",
+        "layout": "grid",
+        "theme": "a4172e8756f08b08",
+        "breakpoints": [
+            {
+                "name": "Default",
+                "px": "0",
+                "cols": "3"
+            },
+            {
+                "name": "Tablet",
+                "px": "576",
+                "cols": "6"
+            },
+            {
+                "name": "Small Desktop",
+                "px": "768",
+                "cols": "9"
+            },
+            {
+                "name": "Desktop",
+                "px": "1024",
+                "cols": "12"
+            }
+        ],
+        "tabs": [],
+        "untabbedGroups": "tabs",
+        "order": 2,
+        "className": "",
+        "visible": "true",
+        "disabled": "false"
+    },
+    {
+        "id": "c202e10fe2545b66",
+        "type": "ui-base",
+        "name": "UI Name",
+        "path": "/dashboard",
+        "appIcon": "",
+        "includeClientData": true,
+        "acceptsClientConfig": [
+            "ui-notification",
+            "ui-control"
+        ],
+        "showPathInSidebar": false,
+        "headerContent": "page",
+        "navigationStyle": "default",
+        "titleBarStyle": "default",
+        "showReconnectNotification": true,
+        "notificationDisplayTime": 1,
+        "showDisconnectNotification": true,
+        "allowInstall": true,
+        "allowDebugView": true
+    },
+    {
+        "id": "a4172e8756f08b08",
+        "type": "ui-theme",
+        "name": "Theme Name",
+        "colors": {
+            "surface": "#18191b",
+            "primary": "#0d74ce",
+            "bgPage": "#111113",
+            "groupBg": "#212225",
+            "groupOutline": "#363a3f"
+        },
+        "sizes": {
+            "density": "default",
+            "pagePadding": "12px",
+            "groupGap": "12px",
+            "groupBorderRadius": "4px",
+            "widgetGap": "12px"
+        }
+    },
+    {
+        "id": "d38f8325f6b2d15e",
+        "type": "global-config",
+        "env": [],
+        "modules": {
+            "@flowfuse/node-red-dashboard": "1.41.0"
+        }
+    }
+]
