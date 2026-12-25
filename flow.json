@@ -106,11 +106,13 @@
             "0bb8e6b0e3997a5e",
             "773518dde400ec0f",
             "04080a0caa777d59",
-            "4ff202263cdc0956"
+            "4ff202263cdc0956",
+            "f324378c138e691b",
+            "860aefb42ba871b6"
         ],
         "x": 14,
         "y": 239,
-        "w": 1012,
+        "w": 1072,
         "h": 322
     },
     {
@@ -756,8 +758,8 @@
         "resendOnRefresh": true,
         "templateScope": "local",
         "className": "",
-        "x": 930,
-        "y": 400,
+        "x": 990,
+        "y": 480,
         "wires": [
             []
         ]
@@ -775,8 +777,8 @@
         "initialize": "",
         "finalize": "",
         "libs": [],
-        "x": 440,
-        "y": 400,
+        "x": 560,
+        "y": 420,
         "wires": [
             [
                 "04080a0caa777d59"
@@ -799,8 +801,8 @@
         "winHide": false,
         "oldrc": false,
         "name": "",
-        "x": 600,
-        "y": 400,
+        "x": 720,
+        "y": 420,
         "wires": [
             [],
             [],
@@ -822,11 +824,62 @@
         "initialize": "",
         "finalize": "",
         "libs": [],
-        "x": 760,
-        "y": 400,
+        "x": 880,
+        "y": 420,
         "wires": [
             [
                 "0bb8e6b0e3997a5e"
+            ]
+        ]
+    },
+    {
+        "id": "f324378c138e691b",
+        "type": "inject",
+        "z": "d362854d5181e908",
+        "g": "fa66c5898843447d",
+        "name": "3 minute inject",
+        "props": [
+            {
+                "p": "payload"
+            },
+            {
+                "p": "topic",
+                "vt": "str"
+            }
+        ],
+        "repeat": "120",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "",
+        "payloadType": "date",
+        "x": 440,
+        "y": 520,
+        "wires": [
+            [
+                "860aefb42ba871b6"
+            ]
+        ]
+    },
+    {
+        "id": "860aefb42ba871b6",
+        "type": "function",
+        "z": "d362854d5181e908",
+        "g": "fa66c5898843447d",
+        "name": "function 10",
+        "func": "// Only ping if we have a saved IP\nconst ip = (flow.get(\"hotspotIp\") || \"\").trim();\nif (!ip) return null;\n\nmsg.payload = ip;\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 450,
+        "y": 460,
+        "wires": [
+            [
+                "773518dde400ec0f"
             ]
         ]
     },
@@ -1005,7 +1058,7 @@
         }
     },
     {
-        "id": "b7dcad6e5a7d2b0c",
+        "id": "66cf9be3be44604a",
         "type": "global-config",
         "env": [],
         "modules": {
