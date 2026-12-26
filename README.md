@@ -6,37 +6,44 @@ A Node-RED Dashboard 2.0 flow for monitoring an URFD-NG reflector in real time a
 - Live module status bar (linked / talking / your own link highlighted)
 - Reflector name header
 - Module descriptions from the reflector
-- Click a module to link your local hotspot to it
+- Click a module to link your local hotspot to it (DCS)
 - Setup page for:
-  - Reflector URL
+  - Reflector URL (drives both the live WebSocket and the (*) links)
+  - Reflector callsign (cleaned automatically; accepts `NA9`, `DCSNA9`, `DCSNA9_A`, etc.)
   - Your callsign
   - Hotspot IP, SSH username, SSH password
   - Active mode (DCS, YSF, DMR, etc.)
+- Hotspot reachability check (ping) with periodic refresh
+- State reset on Save so the dashboard clears and rebuilds from the new reflector
 
 ## Requirements
 - Node-RED
 - Dashboard 2.0: `@flowfuse/node-red-dashboard`
-- `ws` module (optional, for fully dynamic WebSocket):
+- `ws` module (required for the dynamic WebSocket):
   ```bash
   cd ~/.node-red
   npm install ws
   ```
   Then restart Node-RED.
 
+  Also ensure `functionExternalModules: true` is set in `~/.node-red/settings.js` (or declare `ws` in the WebSocket function node’s Setup tab).
+
 ## Installation
 1. In Node-RED, install `@flowfuse/node-red-dashboard` from the palette.
-2. (Optional) Install the `ws` module as shown above if you want the dynamic WebSocket.
+2. Install the `ws` module as shown above and restart Node-RED.
 3. Download or copy the contents of [`flow.json`](flow.json).
 4. In Node-RED: **Menu → Import → Clipboard** and paste the JSON.
 5. Deploy.
 6. Open the dashboard and go to the **Setup** page (`/dashboard/setup`).
-7. Enter your reflector URL, callsign, hotspot details, and mode, then click **Save**.
+7. Enter your reflector URL, reflector callsign, callsign, hotspot details, and mode, then click **Save**.
 
 ## Notes
-- The included flow uses a static websocket-client node. To make the WebSocket fully dynamic from the Setup page URL, replace it with the dynamic function node approach (requires the `ws` module).
-- Hotspot linking currently uses the DCS-style `remotecontrold` command. Mode-specific commands can be extended in the linking function.
-- All configuration is stored in flow context and takes effect without restarting Node-RED.
+- The WebSocket connection is opened dynamically from the Reflector URL saved in Setup. Changing the URL and clicking Save closes the old connection and opens a new one.
+- The `(*)` link on the status page also follows the saved Reflector URL.
+- Hotspot linking currently uses the DCS-style `remotecontrold` command with the cleaned reflector callsign. Mode-specific commands can be extended in the linking function.
+- All configuration is stored in flow context and takes effect without restarting Node-RED (except the initial `ws` module install).
 - The device running Node-RED must be able to reach the hotspot over the network via SSH.
+- After Save the dashboard briefly clears until the next WebSocket message arrives and rebuilds the module list.
 
 ## Credits
 Built for monitoring URFD-NG reflectors and controlling local hotspots.

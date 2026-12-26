@@ -108,12 +108,14 @@
             "04080a0caa777d59",
             "4ff202263cdc0956",
             "f324378c138e691b",
-            "860aefb42ba871b6"
+            "860aefb42ba871b6",
+            "061aa40da8df7c7e",
+            "91482249008f034f"
         ],
         "x": 14,
-        "y": 239,
+        "y": 299,
         "w": 1072,
-        "h": 322
+        "h": 382
     },
     {
         "id": "ae945de492901ccb",
@@ -129,29 +131,14 @@
             "color": "#767676"
         },
         "nodes": [
-            "fa4dd09eb03a6db8",
-            "9c274afce6c7e3b7"
+            "9c274afce6c7e3b7",
+            "e6196aa0bde39dfd",
+            "c96b322d9b303b51"
         ],
         "x": 14,
-        "y": 59,
+        "y": 39,
         "w": 212,
-        "h": 122
-    },
-    {
-        "id": "fa4dd09eb03a6db8",
-        "type": "websocket in",
-        "z": "d362854d5181e908",
-        "g": "ae945de492901ccb",
-        "name": "urfd WebSocket",
-        "server": "",
-        "client": "e742527e71e31b59",
-        "x": 120,
-        "y": 140,
-        "wires": [
-            [
-                "1295e40e62050db9"
-            ]
-        ]
+        "h": 162
     },
     {
         "id": "1295e40e62050db9",
@@ -159,7 +146,7 @@
         "z": "d362854d5181e908",
         "g": "60dfad116e600a2d",
         "name": "Track Talking Modules",
-        "func": "let data = null;\nif (typeof msg.payload === \"string\") {\n    try { data = JSON.parse(msg.payload); } catch (e) { }\n}\n\nconst event = data && data.event_type;\nconst p = (data && data.payload) || {};\nconst userCall = (flow.get(\"userCallsign\") || \"\").trim().toUpperCase();\n\n// State\nlet modules = flow.get(\"modules\") || [];\nlet descriptions = flow.get(\"descriptions\") || {};\nlet linked = flow.get(\"linked\") || {};\nlet talking = flow.get(\"talking\") || {};\nlet talkingCall = flow.get(\"talkingCall\") || {};\nlet reflectorName = flow.get(\"reflectorName\") || \"\";\n\n// Forced while reflector URL input is disabled\nconst linksUrl = \"https://urfdng.na9vy.us/?show=repeaters\";\n\n// ---- Build module list from initial_connect ----\nif (event === \"initial_connect\" && Array.isArray(p.modules)) {\n    modules = p.modules.map(m => (m.name || \"\").trim()).filter(Boolean);\n    descriptions = {};\n    p.modules.forEach(mod => {\n        const letter = (mod.name || \"\").trim();\n        if (letter) descriptions[letter] = mod.description || \"\";\n    // Capture reflector name\n    if (p.reflector && p.reflector.callsign) {\n        reflectorName = p.reflector.callsign.trim();\n        flow.set(\"reflectorName\", reflectorName);\n    }\n    });\n\n    // Initialize state for any new modules\n    modules.forEach(m => {\n        if (!Array.isArray(linked[m])) linked[m] = [];\n        if (talking[m] === undefined) talking[m] = false;\n        if (talkingCall[m] === undefined) talkingCall[m] = \"\";\n    });\n\n    flow.set(\"modules\", modules);\n    flow.set(\"descriptions\", descriptions);\n}\n\n// If we don't have a module list yet, do nothing\nif (!modules.length) return null;\n\n// ---- Linked stations ----\nif (event === \"state_snapshot\") {\n    linked = {};\n    modules.forEach(m => linked[m] = []);\n    (p.links || []).forEach(link => {\n        const mods = (link.modules || link.reflector_module || \"\").split(\"\");\n        const call = (link.callsign || \"\").trim();\n        mods.forEach(m => {\n            if (modules.includes(m) && call && !linked[m].includes(call)) {\n                linked[m].push(call);\n            }\n        });\n    });\n\n    modules.forEach(m => talking[m] = false);\n    (p.open_channels || []).forEach(ch => {\n        const mod = (ch.on_module || \"\").trim();\n        if (modules.includes(mod)) talking[mod] = true;\n    });\n}\nelse if (event === \"client_added\" || event === \"client_updated\") {\n    const call = (p.callsign || \"\").trim();\n    modules.forEach(m => {\n        linked[m] = (linked[m] || []).filter(c => c !== call);\n    });\n    const mods = (p.modules || p.reflector_module || \"\").split(\"\");\n    mods.forEach(m => {\n        if (modules.includes(m) && call && !linked[m].includes(call)) {\n            linked[m].push(call);\n        }\n    });\n}\nelse if (event === \"client_removed\") {\n    const call = (p.callsign || \"\").trim();\n    modules.forEach(m => {\n        linked[m] = (linked[m] || []).filter(c => c !== call);\n    });\n}\n\n// ---- Talking ----\nif (event === \"station_started\") {\n    const mod = (p.on_module || \"\").trim();\n    const call = (p.callsign || \"\").trim();\n    if (modules.includes(mod)) {\n        talking[mod] = true;\n        talkingCall[mod] = call;\n    }\n}\nelse if (event === \"station_stopped\") {\n    const mod = (p.on_module || \"\").trim();\n    if (modules.includes(mod)) {\n        talking[mod] = false;\n        talkingCall[mod] = \"\";\n    }\n}\n\n// Save\nflow.set(\"linked\", linked);\nflow.set(\"talking\", talking);\nflow.set(\"talkingCall\", talkingCall);\n\n// Build payload in the order the reflector sent the modules\nmsg.payload = modules.map(letter => {\n    const stations = linked[letter] || [];\n    const userIsHere = userCall && stations.some(c => c.toUpperCase().startsWith(userCall));\n\n    return {\n        letter,\n        description: descriptions[letter] || \"\",\n        linked: stations.length > 0,\n        talking: !!talking[letter],\n        talkingCall: talkingCall[letter] || \"\",\n        linksUrl: linksUrl,\n        userLinked: userIsHere,\n        reflectorName: reflectorName\n    };\n});\n\n// Second output for the header template\nconst headerMsg = { payload: reflectorName ? reflectorName + \" Reflector\" : \"\" };\n\nreturn [msg, headerMsg];",
+        "func": "let data = null;\nif (typeof msg.payload === \"string\") {\n    try { data = JSON.parse(msg.payload); } catch (e) { }\n}\n\nconst event = data && data.event_type;\nconst p = (data && data.payload) || {};\nconst userCall = (flow.get(\"userCallsign\") || \"\").trim().toUpperCase();\n\n// State\nlet modules = flow.get(\"modules\") || [];\nlet descriptions = flow.get(\"descriptions\") || {};\nlet linked = flow.get(\"linked\") || {};\nlet talking = flow.get(\"talking\") || {};\nlet talkingCall = flow.get(\"talkingCall\") || {};\nlet reflectorName = flow.get(\"reflectorName\") || \"\";\n\n// Dynamic links URL from saved reflector base\nconst base = flow.get(\"reflectorBase\") || \"https://urfdng.na9vy.us\";\nlet linksUrl = String(base).trim().replace(/\\/$/, \"\");\nif (!linksUrl.startsWith(\"http://\") && !linksUrl.startsWith(\"https://\")) {\n    linksUrl = \"https://\" + linksUrl;\n}\nlinksUrl = linksUrl + \"/?show=repeaters\";\n\n// Handle reset from Save\nif (msg.reset === true) {\n    flow.set(\"modules\", []);\n    flow.set(\"descriptions\", {});\n    flow.set(\"linked\", {});\n    flow.set(\"talking\", {});\n    flow.set(\"talkingCall\", {});\n    msg.payload = [];\n    return [msg, { payload: \"\" }];\n}\n\n// ---- Build module list from initial_connect ----\nif (event === \"initial_connect\" && Array.isArray(p.modules)) {\n    modules = p.modules.map(m => (m.name || \"\").trim()).filter(Boolean);\n    descriptions = {};\n    p.modules.forEach(mod => {\n        const letter = (mod.name || \"\").trim();\n        if (letter) descriptions[letter] = mod.description || \"\";\n    // Capture reflector name\n    if (p.reflector && p.reflector.callsign) {\n        reflectorName = p.reflector.callsign.trim();\n        flow.set(\"reflectorName\", reflectorName);\n    }\n    });\n\n    // Initialize state for any new modules\n    modules.forEach(m => {\n        if (!Array.isArray(linked[m])) linked[m] = [];\n        if (talking[m] === undefined) talking[m] = false;\n        if (talkingCall[m] === undefined) talkingCall[m] = \"\";\n    });\n\n    flow.set(\"modules\", modules);\n    flow.set(\"descriptions\", descriptions);\n}\n\n// If we don't have a module list yet, do nothing\nif (!modules.length) return null;\n\n// ---- Linked stations ----\nif (event === \"state_snapshot\") {\n    linked = {};\n    modules.forEach(m => linked[m] = []);\n    (p.links || []).forEach(link => {\n        const mods = (link.modules || link.reflector_module || \"\").split(\"\");\n        const call = (link.callsign || \"\").trim();\n        mods.forEach(m => {\n            if (modules.includes(m) && call && !linked[m].includes(call)) {\n                linked[m].push(call);\n            }\n        });\n    });\n\n    modules.forEach(m => talking[m] = false);\n    (p.open_channels || []).forEach(ch => {\n        const mod = (ch.on_module || \"\").trim();\n        if (modules.includes(mod)) talking[mod] = true;\n    });\n}\nelse if (event === \"client_added\" || event === \"client_updated\") {\n    const call = (p.callsign || \"\").trim();\n    modules.forEach(m => {\n        linked[m] = (linked[m] || []).filter(c => c !== call);\n    });\n    const mods = (p.modules || p.reflector_module || \"\").split(\"\");\n    mods.forEach(m => {\n        if (modules.includes(m) && call && !linked[m].includes(call)) {\n            linked[m].push(call);\n        }\n    });\n}\nelse if (event === \"client_removed\") {\n    const call = (p.callsign || \"\").trim();\n    modules.forEach(m => {\n        linked[m] = (linked[m] || []).filter(c => c !== call);\n    });\n}\n\n// ---- Talking ----\nif (event === \"station_started\") {\n    const mod = (p.on_module || \"\").trim();\n    const call = (p.callsign || \"\").trim();\n    if (modules.includes(mod)) {\n        talking[mod] = true;\n        talkingCall[mod] = call;\n    }\n}\nelse if (event === \"station_stopped\") {\n    const mod = (p.on_module || \"\").trim();\n    if (modules.includes(mod)) {\n        talking[mod] = false;\n        talkingCall[mod] = \"\";\n    }\n}\n\n// Save\nflow.set(\"linked\", linked);\nflow.set(\"talking\", talking);\nflow.set(\"talkingCall\", talkingCall);\n\n// Build payload in the order the reflector sent the modules\nmsg.payload = modules.map(letter => {\n    const stations = linked[letter] || [];\n    const userIsHere = userCall && stations.some(c => c.toUpperCase().startsWith(userCall));\n\n    return {\n        letter,\n        description: descriptions[letter] || \"\",\n        linked: stations.length > 0,\n        talking: !!talking[letter],\n        talkingCall: talkingCall[letter] || \"\",\n        linksUrl: linksUrl,\n        userLinked: userIsHere,\n        reflectorName: reflectorName\n    };\n});\n\n// Second output for the header template\nconst headerMsg = { payload: reflectorName ? reflectorName + \" Reflector\" : \"\" };\n\nreturn [msg, headerMsg];",
         "outputs": 2,
         "timeout": "",
         "noerr": 0,
@@ -204,7 +191,7 @@
         "z": "d362854d5181e908",
         "g": "2b4ff69b8112c411",
         "name": "sshpass setup",
-        "func": "if (typeof msg.payload !== 'string' || msg.payload.length !== 1) return null;\n\nconst letter = msg.payload;\nconst paddedCall = flow.get(\"userCallsignPadded\") || \"NA9VY  B\";\nconst ip = flow.get(\"hotspotIp\") || \"192.168.10.185\";\nconst user = flow.get(\"hotspotUser\") || \"pi-star\";\nconst pass = flow.get(\"hotspotPass\") || \"raspberry\";\nconst mode = flow.get(\"hotspotMode\") || \"DCS\";\n\n// Basic D-Star / DCS style command (expand later for other modes)\nlet remoteCmd = `sudo /usr/local/bin/remotecontrold \"${paddedCall}\" link never DCSNA9_${letter}`;\n\n// You can later switch on mode here for YSF, DMR, etc.\n// if (mode === \"YSF\") { remoteCmd = \"...\"; }\n\nmsg.payload = `-p '${pass}' ssh -o StrictHostKeyChecking=no ${user}@${ip} '${remoteCmd}'`;\nreturn msg;",
+        "func": "if (typeof msg.payload !== 'string' || msg.payload.length !== 1) return null;\n\nconst letter = msg.payload;\nconst paddedCall = flow.get(\"userCallsignPadded\") || \"NA9VY  B\";\nconst ip = flow.get(\"hotspotIp\") || \"192.168.10.185\";\nconst user = flow.get(\"hotspotUser\") || \"pi-star\";\nconst pass = flow.get(\"hotspotPass\") || \"raspberry\";\nconst mode = flow.get(\"hotspotMode\") || \"DCS\";\nconst reflector = (flow.get(\"reflectorCallsign\") || \"NA9\").toUpperCase();\n\n// Basic D-Star / DCS style command (expand later for other modes)\nlet remoteCmd = `sudo /usr/local/bin/remotecontrold \"${paddedCall}\" link never DCS${reflector}_${letter}`;\n\n// You can later switch on mode here for YSF, DMR, etc.\n// if (mode === \"YSF\") { remoteCmd = \"...\"; }\n\nmsg.payload = `-p '${pass}' ssh -o StrictHostKeyChecking=no ${user}@${ip} '${remoteCmd}'`;\nreturn msg;",
         "outputs": 1,
         "timeout": 0,
         "noerr": 0,
@@ -284,7 +271,6 @@
         "id": "5439d36de9188297",
         "type": "ui-text-input",
         "z": "d362854d5181e908",
-        "d": true,
         "g": "fa66c5898843447d",
         "group": "9828b6b5a4fddac7",
         "name": "reflectorUrl",
@@ -308,7 +294,7 @@
         "iconPosition": "left",
         "iconInnerPosition": "inside",
         "x": 110,
-        "y": 320,
+        "y": 380,
         "wires": [
             [
                 "8f6b357e87a9bc2b"
@@ -323,7 +309,7 @@
         "group": "9828b6b5a4fddac7",
         "name": "",
         "label": "Save",
-        "order": 8,
+        "order": 9,
         "width": 0,
         "height": 0,
         "emulateClick": false,
@@ -348,7 +334,7 @@
         "pointerupPayload": "",
         "pointerupPayloadType": "str",
         "x": 430,
-        "y": 340,
+        "y": 420,
         "wires": [
             [
                 "87bf15c91db6ac2e"
@@ -361,7 +347,7 @@
         "z": "d362854d5181e908",
         "g": "fa66c5898843447d",
         "name": "function 1",
-        "func": "// This function is triggered by the Save button.\n// It reads the latest values the text inputs have stored.\n\nconst base = flow.get(\"tempReflectorUrl\") || \"\";\nconst call = flow.get(\"tempUserCallsign\") || \"\";\nconst ip = flow.get(\"tempHotspotIp\") || \"\";\nconst user = flow.get(\"tempHotspotUser\") || \"\";\nconst pass = flow.get(\"tempHotspotPass\") || \"\";\nconst mode = flow.get(\"tempHotspotMode\") || \"\";\n\nif (!base && !call) {\n    node.status({ fill: \"red\", shape: \"ring\", text: \"Nothing to save\" });\n    return null;\n}\n\n// Save reflector URL\nif (base) {\n    const clean = base.trim().replace(/\\/$/, \"\");\n    flow.set(\"reflectorBase\", clean);\n}\n\n// Save callsign (padded)\nif (call) {\n    const upper = call.trim().toUpperCase();\n    const padded = (upper + \"       \").slice(0, 7) + \"B\";\n    flow.set(\"userCallsign\", upper);\n    flow.set(\"userCallsignPadded\", padded);\n}\n\n// Save hotspot IP\nif (ip) flow.set(\"hotspotIp\", ip.trim());\nif (user) flow.set(\"hotspotUser\", user.trim());\nif (pass) flow.set(\"hotspotPass\", pass);\nif (mode) flow.set(\"hotspotMode\", mode);\n\nnode.status({ fill: \"green\", shape: \"dot\", text: \"Saved\" });\nmsg.payload = {\n    base: flow.get(\"reflectorBase\"),\n    call: flow.get(\"userCallsignPadded\"),\n    ip: flow.get(\"hotspotIp\")\n};\nreturn msg;",
+        "func": "// This function is triggered by the Save button.\n// It reads the latest values the text inputs have stored.\n\nconst base = flow.get(\"tempReflectorUrl\") || \"\";\nlet reflector = (flow.get(\"tempReflectorCallsign\") || \"NA9\").trim().toUpperCase();\nconst call = flow.get(\"tempUserCallsign\") || \"\";\nconst ip = flow.get(\"tempHotspotIp\") || \"\";\nconst user = flow.get(\"tempHotspotUser\") || \"\";\nconst pass = flow.get(\"tempHotspotPass\") || \"\";\nconst mode = flow.get(\"tempHotspotMode\") || \"\";\n\n// Clean reflector callsign\n// Remove DCS prefix if present\nreflector = reflector.replace(/^DCS/, \"\");\n// Remove anything after an underscore or space (module letter)\nreflector = reflector.split(/[_\\s]/)[0];\n// Fallback if empty after cleaning\nif (!reflector) reflector = \"NA9\";\n\nif (!base && !call) {\n    node.status({ fill: \"red\", shape: \"ring\", text: \"Nothing to save\" });\n    return null;\n}\n\n// Save reflector URL\nif (base) {\n    const clean = base.trim().replace(/\\/$/, \"\");\n    flow.set(\"reflectorBase\", clean);\n}\n\n// Save reflector callsign\nif (reflector) {\n    flow.set(\"reflectorCallsign\", reflector);\n}\n\n// Save callsign (padded)\nif (call) {\n    const upper = call.trim().toUpperCase();\n    const padded = (upper + \"       \").slice(0, 7) + \"B\";\n    flow.set(\"userCallsign\", upper);\n    flow.set(\"userCallsignPadded\", padded);\n}\n\n// Save hotspot IP\nif (ip) flow.set(\"hotspotIp\", ip.trim());\nif (user) flow.set(\"hotspotUser\", user.trim());\nif (pass) flow.set(\"hotspotPass\", pass);\nif (mode) flow.set(\"hotspotMode\", mode);\n\nnode.status({ fill: \"green\", shape: \"dot\", text: \"Saved\" });\nmsg.payload = {\n    base: flow.get(\"reflectorBase\"),\n    call: flow.get(\"userCallsignPadded\"),\n    ip: flow.get(\"hotspotIp\"),\n    reflector: flow.get(\"reflectorCallsign\")\n};\n\n// Clear module state so the dashboard resets\nflow.set(\"modules\", []);\nflow.set(\"descriptions\", {});\nflow.set(\"linked\", {});\nflow.set(\"talking\", {});\nflow.set(\"talkingCall\", {});\n\n// Signal a reset\nmsg.reset = true;\nmsg.payload = [];\nreturn msg;",
         "outputs": 1,
         "timeout": 0,
         "noerr": 0,
@@ -369,9 +355,12 @@
         "finalize": "",
         "libs": [],
         "x": 600,
-        "y": 340,
+        "y": 420,
         "wires": [
-            []
+            [
+                "1295e40e62050db9",
+                "c96b322d9b303b51"
+            ]
         ]
     },
     {
@@ -401,7 +390,7 @@
         "iconPosition": "left",
         "iconInnerPosition": "inside",
         "x": 110,
-        "y": 360,
+        "y": 480,
         "wires": [
             [
                 "c5921e80415a44ef"
@@ -412,7 +401,6 @@
         "id": "8f6b357e87a9bc2b",
         "type": "function",
         "z": "d362854d5181e908",
-        "d": true,
         "g": "fa66c5898843447d",
         "name": "function 2",
         "func": "flow.set(\"tempReflectorUrl\", msg.payload);\nreturn null;",
@@ -423,7 +411,7 @@
         "finalize": "",
         "libs": [],
         "x": 260,
-        "y": 320,
+        "y": 380,
         "wires": [
             []
         ]
@@ -442,7 +430,7 @@
         "finalize": "",
         "libs": [],
         "x": 260,
-        "y": 360,
+        "y": 480,
         "wires": [
             []
         ]
@@ -455,7 +443,7 @@
         "name": "User Info Capture",
         "info": "Dashboard to capture the users info",
         "x": 350,
-        "y": 280,
+        "y": 340,
         "wires": []
     },
     {
@@ -466,7 +454,7 @@
         "group": "9828b6b5a4fddac7",
         "name": "hotspotIp",
         "label": "Hotspot IP",
-        "order": 3,
+        "order": 4,
         "width": 0,
         "height": 0,
         "topic": "topic",
@@ -485,7 +473,7 @@
         "iconPosition": "left",
         "iconInnerPosition": "inside",
         "x": 100,
-        "y": 400,
+        "y": 520,
         "wires": [
             [
                 "f377198a5a246355",
@@ -507,7 +495,7 @@
         "finalize": "",
         "libs": [],
         "x": 260,
-        "y": 400,
+        "y": 520,
         "wires": [
             []
         ]
@@ -520,7 +508,7 @@
         "group": "9828b6b5a4fddac7",
         "name": "hotspotUser",
         "label": "Hotspot SSH Username",
-        "order": 5,
+        "order": 6,
         "width": 0,
         "height": 0,
         "topic": "topic",
@@ -539,7 +527,7 @@
         "iconPosition": "left",
         "iconInnerPosition": "inside",
         "x": 110,
-        "y": 440,
+        "y": 560,
         "wires": [
             [
                 "6c61ecc6a74327f8"
@@ -554,7 +542,7 @@
         "group": "9828b6b5a4fddac7",
         "name": "hotspotPass",
         "label": "Hotspot SSH Password",
-        "order": 6,
+        "order": 7,
         "width": 0,
         "height": 0,
         "topic": "topic",
@@ -573,7 +561,7 @@
         "iconPosition": "left",
         "iconInnerPosition": "inside",
         "x": 110,
-        "y": 480,
+        "y": 600,
         "wires": [
             [
                 "d4237ee1c715a798"
@@ -594,7 +582,7 @@
         "finalize": "",
         "libs": [],
         "x": 260,
-        "y": 440,
+        "y": 560,
         "wires": [
             []
         ]
@@ -613,7 +601,7 @@
         "finalize": "",
         "libs": [],
         "x": 260,
-        "y": 480,
+        "y": 600,
         "wires": [
             []
         ]
@@ -627,7 +615,7 @@
         "name": "hotspotMode",
         "label": "Active Hotspot Mode",
         "tooltip": "",
-        "order": 7,
+        "order": 8,
         "width": 0,
         "height": 0,
         "passthru": false,
@@ -673,7 +661,7 @@
         "typeIsComboBox": true,
         "msgTrigger": "onChange",
         "x": 110,
-        "y": 520,
+        "y": 640,
         "wires": [
             [
                 "c9348c28a8cfc27a"
@@ -694,7 +682,7 @@
         "finalize": "",
         "libs": [],
         "x": 260,
-        "y": 520,
+        "y": 640,
         "wires": [
             []
         ]
@@ -707,7 +695,7 @@
         "name": "Get the data",
         "info": "The collects the info from URFD-NG\nusing the WebSocket feed.",
         "x": 130,
-        "y": 100,
+        "y": 80,
         "wires": []
     },
     {
@@ -745,7 +733,7 @@
         "page": "",
         "ui": "",
         "name": "Hotspot Ping",
-        "order": 4,
+        "order": 5,
         "width": 0,
         "height": 0,
         "head": "",
@@ -757,7 +745,7 @@
         "templateScope": "local",
         "className": "",
         "x": 990,
-        "y": 480,
+        "y": 600,
         "wires": [
             []
         ]
@@ -776,7 +764,7 @@
         "finalize": "",
         "libs": [],
         "x": 560,
-        "y": 420,
+        "y": 540,
         "wires": [
             [
                 "04080a0caa777d59"
@@ -800,7 +788,7 @@
         "oldrc": false,
         "name": "",
         "x": 720,
-        "y": 420,
+        "y": 540,
         "wires": [
             [],
             [],
@@ -823,7 +811,7 @@
         "finalize": "",
         "libs": [],
         "x": 880,
-        "y": 420,
+        "y": 540,
         "wires": [
             [
                 "0bb8e6b0e3997a5e"
@@ -853,7 +841,7 @@
         "payload": "",
         "payloadType": "date",
         "x": 440,
-        "y": 520,
+        "y": 640,
         "wires": [
             [
                 "860aefb42ba871b6"
@@ -874,7 +862,7 @@
         "finalize": "",
         "libs": [],
         "x": 450,
-        "y": 460,
+        "y": 580,
         "wires": [
             [
                 "773518dde400ec0f"
@@ -882,14 +870,113 @@
         ]
     },
     {
-        "id": "e742527e71e31b59",
-        "type": "websocket-client",
-        "path": "wss://urfdng.na9vy.us/ws",
-        "tls": "",
-        "wholemsg": "false",
-        "hb": "0",
-        "subprotocol": "",
-        "headers": []
+        "id": "061aa40da8df7c7e",
+        "type": "ui-text-input",
+        "z": "d362854d5181e908",
+        "g": "fa66c5898843447d",
+        "group": "9828b6b5a4fddac7",
+        "name": "reflectorCallsign",
+        "label": "Reflector call sign",
+        "order": 3,
+        "width": 0,
+        "height": 0,
+        "topic": "topic",
+        "topicType": "msg",
+        "mode": "text",
+        "tooltip": "",
+        "delay": 300,
+        "passthru": true,
+        "sendOnDelay": false,
+        "sendOnBlur": true,
+        "sendOnEnter": true,
+        "className": "",
+        "clearable": false,
+        "sendOnClear": false,
+        "icon": "",
+        "iconPosition": "left",
+        "iconInnerPosition": "inside",
+        "x": 120,
+        "y": 420,
+        "wires": [
+            [
+                "91482249008f034f"
+            ]
+        ]
+    },
+    {
+        "id": "91482249008f034f",
+        "type": "function",
+        "z": "d362854d5181e908",
+        "g": "fa66c5898843447d",
+        "name": "function 11",
+        "func": "flow.set(\"tempReflectorCallsign\", msg.payload);\nreturn null;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 290,
+        "y": 420,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "c96b322d9b303b51",
+        "type": "function",
+        "z": "d362854d5181e908",
+        "g": "ae945de492901ccb",
+        "name": "WebSocket",
+        "func": "// WebSocket is now available from the Setup tab\nlet base = flow.get(\"reflectorBase\") || \"https://urfdng.na9vy.us\";\nbase = String(base).trim().replace(/\\/$/, \"\");\nif (!base.startsWith(\"http\")) base = \"https://\" + base;\n\nconst wsUrl = base.replace(/^http/, \"ws\") + \"/ws\";\n\n// Close any previous connection stored in context\nlet old = flow.get(\"wsConnection\");\nif (old) {\n    try { old.close(); } catch (e) {}\n}\n\nconst ws = new WebSocket(wsUrl);\nflow.set(\"wsConnection\", ws);\n\nws.on(\"open\", () => {\n    node.status({ fill: \"green\", shape: \"dot\", text: \"connected\" });\n});\n\nws.on(\"message\", (data) => {\n    node.send({ payload: data.toString() });\n});\n\nws.on(\"close\", () => {\n    node.status({ fill: \"red\", shape: \"ring\", text: \"closed\" });\n});\n\nws.on(\"error\", (err) => {\n    node.status({ fill: \"red\", shape: \"ring\", text: err.message });\n});\n\nreturn null;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [
+            {
+                "var": "WebSocket",
+                "module": "ws"
+            }
+        ],
+        "x": 130,
+        "y": 160,
+        "wires": [
+            [
+                "1295e40e62050db9"
+            ]
+        ]
+    },
+    {
+        "id": "e6196aa0bde39dfd",
+        "type": "inject",
+        "z": "d362854d5181e908",
+        "g": "ae945de492901ccb",
+        "name": "",
+        "props": [
+            {
+                "p": "payload"
+            },
+            {
+                "p": "topic",
+                "vt": "str"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": true,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "",
+        "payloadType": "date",
+        "x": 130,
+        "y": 120,
+        "wires": [
+            [
+                "c96b322d9b303b51"
+            ]
+        ]
     },
     {
         "id": "8ad465c0a1618276",
@@ -1056,7 +1143,7 @@
         }
     },
     {
-        "id": "cf0a63e1096f5af9",
+        "id": "9ad5157f8a648bf9",
         "type": "global-config",
         "env": [],
         "modules": {
