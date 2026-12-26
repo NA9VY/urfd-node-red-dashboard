@@ -95,8 +95,6 @@
             "4da7ab39ddb41757",
             "6c61ecc6a74327f8",
             "d4237ee1c715a798",
-            "b2ec4ee5515dfc78",
-            "c9348c28a8cfc27a",
             "0bb8e6b0e3997a5e",
             "773518dde400ec0f",
             "04080a0caa777d59",
@@ -341,7 +339,7 @@
         "z": "d362854d5181e908",
         "g": "fa66c5898843447d",
         "name": "function 1",
-        "func": "// This function is triggered by the Save button.\n// It reads the latest values the text inputs have stored.\n\nconst base = flow.get(\"tempReflectorUrl\") || flow.get(\"reflectorBase\") || \"\";\nlet reflector = (flow.get(\"tempReflectorCallsign\") || flow.get(\"reflectorCallsign\") || \"NA9\").trim().toUpperCase();\nconst call = flow.get(\"tempUserCallsign\") || flow.get(\"userCallsign\") || \"\";\nconst ip = flow.get(\"tempHotspotIp\") || flow.get(\"hotspotIp\") || \"\";\nconst user = flow.get(\"tempHotspotUser\") || flow.get(\"hotspotUser\") || \"\";\nconst pass = flow.get(\"tempHotspotPass\") || flow.get(\"hotspotPass\") || \"\";\nconst mode = flow.get(\"tempHotspotMode\") || flow.get(\"hotspotMode\") || \"\";\n\n// Clean reflector callsign\nreflector = reflector.replace(/^DCS/, \"\");\nreflector = reflector.split(/[_\\s]/)[0];\nif (!reflector) reflector = \"NA9\";\n\nif (!base && !call) {\n    node.status({ fill: \"red\", shape: \"ring\", text: \"Nothing to save\" });\n    return null;\n}\n\n// Save reflector URL\nif (base) {\n    const clean = base.trim().replace(/\\/$/, \"\");\n    flow.set(\"reflectorBase\", clean);\n}\n\n// Save reflector callsign\nif (reflector) {\n    flow.set(\"reflectorCallsign\", reflector);\n}\n\n// Save callsign (padded)\nif (call) {\n    const upper = call.trim().toUpperCase();\n    const padded = (upper + \"       \").slice(0, 7) + \"B\";\n    flow.set(\"userCallsign\", upper);\n    flow.set(\"userCallsignPadded\", padded);\n}\n\n// Save hotspot IP\nif (ip) flow.set(\"hotspotIp\", ip.trim());\nif (user) flow.set(\"hotspotUser\", user.trim());\nif (pass) flow.set(\"hotspotPass\", pass);\nif (mode) flow.set(\"hotspotMode\", mode);\n\nnode.status({ fill: \"green\", shape: \"dot\", text: \"Saved\" });\nmsg.payload = {\n    base: flow.get(\"reflectorBase\"),\n    call: flow.get(\"userCallsignPadded\"),\n    ip: flow.get(\"hotspotIp\"),\n    reflector: flow.get(\"reflectorCallsign\")\n};\n\n// Clear module state so the dashboard resets\nflow.set(\"modules\", []);\nflow.set(\"descriptions\", {});\nflow.set(\"linked\", {});\nflow.set(\"talking\", {});\nflow.set(\"talkingCall\", {});\n\n// Signal a reset\nmsg.reset = true;\nmsg.payload = [];\nreturn msg;",
+        "func": "// This function is triggered by the Save button.\n// It reads the latest values the text inputs have stored.\n\nconst base = flow.get(\"tempReflectorUrl\") || flow.get(\"reflectorBase\") || \"\";\nlet reflector = (flow.get(\"tempReflectorCallsign\") || flow.get(\"reflectorCallsign\") || \"NA9\").trim().toUpperCase();\nconst call = flow.get(\"tempUserCallsign\") || flow.get(\"userCallsign\") || \"\";\nconst ip = flow.get(\"tempHotspotIp\") || flow.get(\"hotspotIp\") || \"\";\nconst user = flow.get(\"tempHotspotUser\") || flow.get(\"hotspotUser\") || \"\";\nconst pass = flow.get(\"tempHotspotPass\") || flow.get(\"hotspotPass\") || \"\";\n\n// Clean reflector callsign\nreflector = reflector.replace(/^DCS/, \"\");\nreflector = reflector.split(/[_\\s]/)[0];\nif (!reflector) reflector = \"NA9\";\n\nif (!base && !call) {\n    node.status({ fill: \"red\", shape: \"ring\", text: \"Nothing to save\" });\n    return null;\n}\n\n// Save reflector URL\nif (base) {\n    const clean = base.trim().replace(/\\/$/, \"\");\n    flow.set(\"reflectorBase\", clean);\n}\n\n// Save reflector callsign\nif (reflector) {\n    flow.set(\"reflectorCallsign\", reflector);\n}\n\n// Save callsign (padded)\nif (call) {\n    const upper = call.trim().toUpperCase();\n    const padded = (upper + \"       \").slice(0, 7) + \"B\";\n    flow.set(\"userCallsign\", upper);\n    flow.set(\"userCallsignPadded\", padded);\n}\n\n// Save hotspot IP\nif (ip) flow.set(\"hotspotIp\", ip.trim());\nif (user) flow.set(\"hotspotUser\", user.trim());\nif (pass) flow.set(\"hotspotPass\", pass);\n\nnode.status({ fill: \"green\", shape: \"dot\", text: \"Saved\" });\nmsg.payload = {\n    base: flow.get(\"reflectorBase\"),\n    call: flow.get(\"userCallsignPadded\"),\n    ip: flow.get(\"hotspotIp\"),\n    reflector: flow.get(\"reflectorCallsign\")\n};\n\n// Clear module state so the dashboard resets\nflow.set(\"modules\", []);\nflow.set(\"descriptions\", {});\nflow.set(\"linked\", {});\nflow.set(\"talking\", {});\nflow.set(\"talkingCall\", {});\n\n// Signal a reset\nmsg.reset = true;\nmsg.payload = [];\nreturn msg;",
         "outputs": 1,
         "timeout": 0,
         "noerr": 0,
@@ -596,87 +594,6 @@
         "libs": [],
         "x": 260,
         "y": 600,
-        "wires": [
-            []
-        ]
-    },
-    {
-        "id": "b2ec4ee5515dfc78",
-        "type": "ui-dropdown",
-        "z": "d362854d5181e908",
-        "g": "fa66c5898843447d",
-        "group": "9828b6b5a4fddac7",
-        "name": "hotspotMode",
-        "label": "Active Hotspot Mode",
-        "tooltip": "",
-        "order": 8,
-        "width": 0,
-        "height": 0,
-        "passthru": false,
-        "multiple": false,
-        "chips": false,
-        "clearable": false,
-        "options": [
-            {
-                "label": "YSF",
-                "value": "YSF",
-                "type": "str"
-            },
-            {
-                "label": "DCS",
-                "value": "DCS",
-                "type": "str"
-            },
-            {
-                "label": "DMR",
-                "value": "DMR",
-                "type": "str"
-            },
-            {
-                "label": "NXDN",
-                "value": "NXDN",
-                "type": "str"
-            },
-            {
-                "label": "P25",
-                "value": "P25",
-                "type": "str"
-            },
-            {
-                "label": "M17",
-                "value": "M17",
-                "type": "str"
-            }
-        ],
-        "payload": "",
-        "topic": "topic",
-        "topicType": "msg",
-        "className": "",
-        "typeIsComboBox": true,
-        "msgTrigger": "onChange",
-        "x": 110,
-        "y": 640,
-        "wires": [
-            [
-                "c9348c28a8cfc27a"
-            ]
-        ]
-    },
-    {
-        "id": "c9348c28a8cfc27a",
-        "type": "function",
-        "z": "d362854d5181e908",
-        "g": "fa66c5898843447d",
-        "name": "function 7",
-        "func": "flow.set(\"tempHotspotMode\", msg.payload);\nreturn null;",
-        "outputs": 1,
-        "timeout": 0,
-        "noerr": 0,
-        "initialize": "",
-        "finalize": "",
-        "libs": [],
-        "x": 260,
-        "y": 640,
         "wires": [
             []
         ]
@@ -1137,7 +1054,7 @@
         }
     },
     {
-        "id": "e318e01532cc411a",
+        "id": "ff92e7d0857e1e0a",
         "type": "global-config",
         "env": [],
         "modules": {
