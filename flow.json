@@ -1,1 +1,9 @@
-PLACEHOLDER - will be replaced
+[
+    {
+        "id": "d362854d5181e908",
+        "type": "tab",
+        "label": "Module Status Bar",
+        "disabled": false,
+        "info": ""
+    }
+]
