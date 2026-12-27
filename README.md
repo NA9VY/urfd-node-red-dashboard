@@ -2,6 +2,8 @@
 
 A Node-RED Dashboard 2.0 flow for monitoring an URFD-NG reflector in real time and controlling a local hotspot (WPSD) from the same dashboard.
 
+<img width="484" height="783" alt="image" src="https://github.com/user-attachments/assets/338b6431-86b0-404d-a167-917a74194621" />
+
 > **Note:** The instructions and documentation in this repository were generated with assistance from Grok.
 
 ## Features
